@@ -1,0 +1,27 @@
+# Keil 构建产物
+MDK-ARM/foc_driver/
+MDK-ARM/*.uvguix.*
+MDK-ARM/*.log
+*.htm
+*.dep
+*.lnp
+*.map
+*.lst
+*.crf
+*.o
+*.d
+*.axf
+*.hex
+
+# 本地备份与归档
+_bak/
+_归档/
+
+# 工具/编辑器目录
+.workbuddy/
+MDK-ARM/.vscode/
+
+# 工作文档，不入公开仓库
+PROJECT_STATE.md
+FOC_项目计划书.md
+FOC_冲刺与简历方案.md
