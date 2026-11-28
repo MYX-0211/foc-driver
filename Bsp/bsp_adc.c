@@ -1,6 +1,7 @@
 #include "bsp_adc.h"
 #include "adc.h"
 #include <stdio.h>
+#include "bsp_foc.h"
 
 static volatile uint16_t s_ia, s_ib, s_vbus;
 static volatile uint32_t s_cnt;
@@ -24,6 +25,8 @@ void HAL_ADCEx_InjectedConvCpltCallback(ADC_HandleTypeDef *hadc)
 		s_ib   = (uint16_t)HAL_ADCEx_InjectedGetValue(&hadc1, ADC_INJECTED_RANK_2);
 		s_vbus = (uint16_t)HAL_ADCEx_InjectedGetValue(&hadc1, ADC_INJECTED_RANK_3);
     s_cnt++;
+	
+		bsp_foc_run();      /* 20 kHz 控制环，函数内部自己判断使能 */
 }
 
 uint16_t bsp_adc_ia(void)     { return s_ia; }
@@ -52,3 +55,6 @@ void bsp_adc_calibrate(void)
     printf("zero: A=%u B=%u VB=%u\r\n", s_zero_a, s_zero_b, s_zero_c);
 }
 
+uint16_t bsp_adc_zero_a(void) { return s_zero_a; }
+uint16_t bsp_adc_zero_b(void) { return s_zero_b; }
+uint16_t bsp_adc_zero_c(void) { return s_zero_c; }

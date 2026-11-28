@@ -950,6 +950,16 @@
               <FileType>5</FileType>
               <FilePath>..\Bsp\bsp_bldc.h</FilePath>
             </File>
+            <File>
+              <FileName>bsp_foc.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\Bsp\bsp_foc.c</FilePath>
+            </File>
+            <File>
+              <FileName>bsp_foc.h</FileName>
+              <FileType>5</FileType>
+              <FilePath>..\Bsp\bsp_foc.h</FilePath>
+            </File>
           </Files>
         </Group>
         <Group>

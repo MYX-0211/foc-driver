@@ -36,6 +36,9 @@
 #include "bsp_adc.h"
 #include "bsp_hall.h"
 #include "bsp_bldc.h"
+#include <string.h>
+#include <stdlib.h>
+#include "bsp_foc.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -56,21 +59,26 @@
 /* Private variables ---------------------------------------------------------*/
 
 /* USER CODE BEGIN PV */
-static uint32_t s_t_th = 0;      /* θ 打印节拍 */
-static uint32_t s_t_stat = 0;    /* 累计量打印节拍 */
+static uint32_t s_t_th   = 0;        /* trace 节拍 */
+static float    s_vq_cmd = 0.0f;     /* 给人看的 Vq 副本 */
+static uint8_t  s_trace  = 0;        /* 1 = 5 Hz 打印 θ,ia,ib */
+
 
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
 void SystemClock_Config(void);
 /* USER CODE BEGIN PFP */
-
+static void shell(void);
+static void foc_start(void);
+static void foc_status(void);
+static void foc_math_selftest(void);
+static void foc_svpwm_selftest(void);
 /* USER CODE END PFP */
 
 /* Private user code ---------------------------------------------------------*/
 /* USER CODE BEGIN 0 */
-static void foc_math_selftest(void);
-static void foc_svpwm_selftest(void);
+
 /* USER CODE END 0 */
 
 /**
@@ -136,22 +144,19 @@ HAL_Delay(100);
   /* USER CODE BEGIN WHILE */
   while (1)
   {
-    uint32_t now = bsp_time_now_us();
+    shell();
 
-    if (now - s_t_th >= 100000U)          /* 100 ms → 10 行/秒 */
+    if (s_trace)
     {
-        s_t_th = now;
-        printf("%u,%u,%.1f\r\n",
-               bsp_hall_raw(), bsp_hall_sector(), bsp_hall_theta_deg());
-    }
-
-    if (now - s_t_stat >= 1000000U)       /* 1 s 一次累计量 */
-    {
-        s_t_stat = now;
-        printf("edges=%lu bad=%lu jump=%lu\r\n",
-               (unsigned long)bsp_hall_edges(),
-               (unsigned long)bsp_hall_err_bad(),
-               (unsigned long)bsp_hall_err_jump());
+        uint32_t now = bsp_time_now_us();
+        if (now - s_t_th >= 200000U)      /* 5 行/秒，CSV：θ, ia, ib */
+        {
+            s_t_th = now;
+            printf("%.1f,%.2f,%.2f\r\n",
+                   bsp_hall_theta_deg(),
+                   ((float)bsp_adc_ia() - (float)bsp_adc_zero_a()) * 0.00952f,
+                   ((float)bsp_adc_ib() - (float)bsp_adc_zero_b()) * 0.00952f);
+        }
     }
 		/* USER CODE END WHILE */
 
@@ -272,6 +277,69 @@ static void foc_svpwm_selftest(void)
 
     printf("--- svpwm done ---\r\n\r\n");
 }
+
+static void foc_start(void)
+{
+    bsp_foc_enable(0);
+
+    bsp_bldc_step(1, 100);        /* V1 矢量、10% 占空比，把转子吸到已知位置 */
+    HAL_Delay(500);
+
+    bsp_bldc_foc_handover();      /* 六步交棒：s_cl_en=0，CCR 回 50% */
+
+    bsp_foc_init();
+    s_vq_cmd = 0.0f;
+    bsp_foc_set_vq(0.0f);
+    bsp_foc_enable(1);
+
+    printf("foc on, vq=0.000V\r\n");
+}
+
+static void foc_status(void)
+{
+		float ia  = ((float)bsp_adc_ia()  - (float)bsp_adc_zero_a()) * 0.00952f;
+		float ib  = ((float)bsp_adc_ib()  - (float)bsp_adc_zero_b()) * 0.00952f;
+		float vdc =  (float)bsp_adc_vbus() * 0.02065f;
+
+
+    printf("th=%6.1f ia=%6.2f ib=%6.2f vdc=%5.1f vq=%5.3f isr=%4.1f e=%lu bad=%lu jump=%lu\r\n",
+           bsp_hall_theta_deg(), ia, ib, vdc, s_vq_cmd, bsp_foc_isr_max_us(),
+           (unsigned long)bsp_hall_edges(),
+           (unsigned long)bsp_hall_err_bad(),
+           (unsigned long)bsp_hall_err_jump());
+}
+
+static void shell(void)
+{
+    char line[64];
+    if (bsp_uart_get_line(line, sizeof line) <= 0) return;
+
+    if (!strncmp(line, "vq ", 3))
+    {
+        s_vq_cmd = (float)atoi(line + 3) * 0.001f;   /* 串口给 mV */
+        bsp_foc_set_vq(s_vq_cmd);
+        printf("vq=%.3fV\r\n", s_vq_cmd);
+    }
+    else if (!strcmp(line, "start"))  foc_start();
+    else if (!strcmp(line, "stop"))
+    {
+        bsp_foc_enable(0);
+        printf("stop\r\n");
+    }
+    else if (!strcmp(line, "zero"))
+    {
+        bsp_foc_enable(0);
+        HAL_Delay(200);
+        bsp_adc_calibrate();
+    }
+    else if (!strcmp(line, "status"))   foc_status();
+    else if (!strcmp(line, "trace on"))  { s_trace = 1; printf("trace on\r\n");  }
+    else if (!strcmp(line, "trace off")) { s_trace = 0; printf("trace off\r\n"); }
+    else printf("? %s\r\n", line);
+}
+
+
+
 
 /* USER CODE END 4 */
 

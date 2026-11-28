@@ -19,6 +19,8 @@
 #define FOC_ADC_VREF_V            3.3f    /* ADC 满量程电压，读 4095 就是 3.3V */
 #define FOC_ADC_FULL_SCALE      4095.0f   /* 12 位 ADC 最大读数 */
 #define FOC_I_TRIP_A              2.5f    /* 超过就立刻关断，保护 MOS */
+#define FOC_I_LSB_A     0.00952f
+#define FOC_VBUS_LSB_V  0.02065f
 
 /* 霍尔 */
 #define FOC_POLE_PAIRS              4U    /* 8 极电机的极对数，电角度 = 机械角 × 4 */
