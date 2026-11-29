@@ -149,7 +149,7 @@ HAL_Delay(100);
     if (s_trace)
     {
         uint32_t now = bsp_time_now_us();
-        if (now - s_t_th >= 200000U)      /* 5 行/秒，CSV：θ, ia, ib */
+        if (now - s_t_th >= 5000U)      /* 200 Hz，CSV：θ, ia, ib */
         {
             s_t_th = now;
             printf("%.1f,%.2f,%.2f\r\n",
@@ -335,6 +335,8 @@ static void shell(void)
     else if (!strcmp(line, "status"))   foc_status();
     else if (!strcmp(line, "trace on"))  { s_trace = 1; printf("trace on\r\n");  }
     else if (!strcmp(line, "trace off")) { s_trace = 0; printf("trace off\r\n"); }
+		else if (!strncmp(line, "ofs ", 4)) { bsp_foc_set_ofs((float)atoi(line+4)); printf("ofs=%d\r\n", atoi(line+4)); }
+		
     else printf("? %s\r\n", line);
 }
 

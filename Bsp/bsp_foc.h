@@ -7,5 +7,5 @@ void  bsp_foc_run(void);          /* 20 kHz，挂在 ADC 注入完成回调里 *
 void  bsp_foc_enable(uint8_t on);
 void  bsp_foc_set_vq(float v);
 float bsp_foc_isr_max_us(void);
-
+void bsp_foc_set_ofs(float deg);
 #endif
