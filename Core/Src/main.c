@@ -286,7 +286,10 @@ static void foc_start(void)
     HAL_Delay(500);
 
     bsp_bldc_foc_handover();      /* 六步交棒：s_cl_en=0，CCR 回 50% */
-
+		HAL_Delay(500);
+		printf("re-zero (no current)\r\n");
+		bsp_adc_calibrate();          /* ← 新增：此时无电流、转子已定位，零点最干净 */
+	
     bsp_foc_init();
     s_vq_cmd = 0.0f;
     bsp_foc_set_vq(0.0f);
