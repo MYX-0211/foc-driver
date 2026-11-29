@@ -281,7 +281,9 @@ static void foc_svpwm_selftest(void)
 static void foc_start(void)
 {
     bsp_foc_enable(0);
-
+		
+		bsp_pwm_start();             /* ← 新增：恢复 MOE */
+	
     bsp_bldc_step(1, 100);        /* V1 矢量、10% 占空比，把转子吸到已知位置 */
     HAL_Delay(500);
 
@@ -305,11 +307,12 @@ static void foc_status(void)
 		float vdc =  (float)bsp_adc_vbus() * 0.02065f;
 
 
-    printf("th=%6.1f ia=%6.2f ib=%6.2f vdc=%5.1f vq=%5.3f isr=%4.1f e=%lu bad=%lu jump=%lu\r\n",
+    printf("th=%6.1f ia=%6.2f ib=%6.2f vdc=%5.1f vq=%5.3f isr=%4.1f e=%lu bad=%lu jump=%lu c=%lu\r\n",
            bsp_hall_theta_deg(), ia, ib, vdc, s_vq_cmd, bsp_foc_isr_max_us(),
            (unsigned long)bsp_hall_edges(),
            (unsigned long)bsp_hall_err_bad(),
-           (unsigned long)bsp_hall_err_jump());
+           (unsigned long)bsp_hall_err_jump(),
+           (unsigned long)bsp_adc_count());
 }
 
 static void shell(void)
@@ -327,6 +330,7 @@ static void shell(void)
     else if (!strcmp(line, "stop"))
     {
         bsp_foc_enable(0);
+				bsp_pwm_stop();        /* ← 清 MOE，六路全灭 */
         printf("stop\r\n");
     }
     else if (!strcmp(line, "zero"))
