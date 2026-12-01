@@ -11,7 +11,8 @@
 #define FOC_PWM_ARR              4200U    /* 计数器数到这里回头，定周期长度 */
 #define FOC_PWM_CH4_PULSE        4200U    /* 数到这里发个脉冲，通知 ADC 采样 */
 #define FOC_DUTY_SCALE      1000U   /* 千分比刻度，1000 = 100%，不变 */
-#define FOC_DUTY_LIMIT       800U   /* 安全上限 80%：三路注入只用得上半个窗口 */
+#define FOC_DUTY_LIMIT       700U   /* 原 800：三通道 5.71 µs，只有 70% 占空比才留够半窗 */
+
 
 /* 电流采样 */
 #define FOC_SHUNT_OHM           0.004f    /* 分流电阻 4mΩ：1A 只压出 4mV */

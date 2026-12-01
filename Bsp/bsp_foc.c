@@ -70,7 +70,11 @@ float bsp_foc_isr_max_us(void)
 
 void bsp_foc_set_ofs(float deg) { s_ofs_deg = deg; }
 
-
+uint8_t bsp_foc_idle(void)
+{   
+    /* 只有开环零电压时才允许跟踪；闭环时 s_vq 是输出，不能用来判断 */
+    return s_on && (s_mode == 0) && (s_vq > -1e-3f && s_vq < 1e-3f);
+}
 
 
 

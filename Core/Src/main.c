@@ -281,23 +281,23 @@ static void foc_svpwm_selftest(void)
 static void foc_start(void)
 {
     bsp_foc_enable(0);
-		
-		bsp_pwm_start();             /* ← 新增：恢复 MOE */
-	
-    bsp_bldc_step(1, 100);        /* V1 矢量、10% 占空比，把转子吸到已知位置 */
+    bsp_pwm_start();              /* 恢复 MOE */
+
+    bsp_bldc_step(1, 100);        /* V1 矢量 10%，把转子吸到已知位置 */
     HAL_Delay(500);
 
-    bsp_bldc_foc_handover();      /* 六步交棒：s_cl_en=0，CCR 回 50% */
-		HAL_Delay(500);
-		printf("re-zero (no current)\r\n");
-		bsp_adc_calibrate();          /* ← 新增：此时无电流、转子已定位，零点最干净 */
-	
+    bsp_bldc_foc_handover();      /* 六步交棒，CCR 回 50% */
+    HAL_Delay(500);
+
     bsp_foc_init();
     s_vq_cmd = 0.0f;
     bsp_foc_set_vq(0.0f);
-    bsp_foc_enable(1);
-
+    bsp_foc_enable(1);            /* ← 先使能：PWM 进入运行状态 */
     printf("foc on, vq=0.000V\r\n");
+
+    HAL_Delay(10000);              /* ← 等 5 秒，让 PWM / 地电位稳定 */
+    printf("re-zero (running state)\r\n");
+    bsp_adc_calibrate();          /* ← 再标定：此时标定与运行同工况 */
 }
 
 static void foc_status(void)
@@ -329,9 +329,9 @@ static void shell(void)
     else if (!strcmp(line, "start"))  foc_start();
     else if (!strcmp(line, "stop"))
     {
-        bsp_foc_enable(0);
-				bsp_pwm_stop();        /* ← 清 MOE，六路全灭 */
-        printf("stop\r\n");
+    bsp_foc_enable(0);
+    bsp_pwm_stop();        /* 清 MOE，六路全灭；ADC 随之停采 */
+    printf("stop (MOE=0, adc frozen)\r\n");
     }
     else if (!strcmp(line, "zero"))
     {
@@ -343,7 +343,11 @@ static void shell(void)
     else if (!strcmp(line, "trace on"))  { s_trace = 1; printf("trace on\r\n");  }
     else if (!strcmp(line, "trace off")) { s_trace = 0; printf("trace off\r\n"); }
 		else if (!strncmp(line, "ofs ", 4)) { bsp_foc_set_ofs((float)atoi(line+4)); printf("ofs=%d\r\n", atoi(line+4)); }
-		
+		else if (!strcmp(line, "duty0"))
+{
+    bsp_pwm_set_duty(0, 0, 0);
+    printf("duty=0, phases shorted\r\n");
+}
     else printf("? %s\r\n", line);
 }
 
