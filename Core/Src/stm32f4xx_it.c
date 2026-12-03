@@ -186,7 +186,7 @@ void PendSV_Handler(void)
 void SysTick_Handler(void)
 {
   /* USER CODE BEGIN SysTick_IRQn 0 */
-
+  /* 1 ms 节拍：HAL_Delay / HAL_GetTick 的时基 */
   /* USER CODE END SysTick_IRQn 0 */
   HAL_IncTick();
   /* USER CODE BEGIN SysTick_IRQn 1 */
@@ -207,7 +207,7 @@ void SysTick_Handler(void)
 void DMA1_Stream1_IRQHandler(void)
 {
   /* USER CODE BEGIN DMA1_Stream1_IRQn 0 */
-
+  /* USART3 RX 的 DMA 流中断：HAL 靠它维持循环接收 */
   /* USER CODE END DMA1_Stream1_IRQn 0 */
   HAL_DMA_IRQHandler(&hdma_usart3_rx);
   /* USER CODE BEGIN DMA1_Stream1_IRQn 1 */
@@ -221,7 +221,7 @@ void DMA1_Stream1_IRQHandler(void)
 void ADC_IRQHandler(void)
 {
   /* USER CODE BEGIN ADC_IRQn 0 */
-
+  /* ADC 注入完成中断 → HAL → bsp_adc.c 的 HAL_ADCEx_InjectedConvCpltCallback：整个 20 kHz 控制环的入口 */
   /* USER CODE END ADC_IRQn 0 */
   HAL_ADC_IRQHandler(&hadc1);
   /* USER CODE BEGIN ADC_IRQn 1 */
@@ -235,7 +235,7 @@ void ADC_IRQHandler(void)
 void EXTI9_5_IRQHandler(void)
 {
   /* USER CODE BEGIN EXTI9_5_IRQn 0 */
-
+  /* 三路霍尔共用 EXTI9_5：逐个调 HAL，各自清挂起位后进 bsp_hall.c 的回调（回调里按引脚分流） */
   /* USER CODE END EXTI9_5_IRQn 0 */
   HAL_GPIO_EXTI_IRQHandler(HALL_U_Pin);
   HAL_GPIO_EXTI_IRQHandler(HALL_V_Pin);
@@ -251,7 +251,7 @@ void EXTI9_5_IRQHandler(void)
 void TIM1_CC_IRQHandler(void)
 {
   /* USER CODE BEGIN TIM1_CC_IRQn 0 */
-
+  /* TIM1 CC4 比较匹配 → HAL → bsp_pwm.c 的 PulseFinishedCallback：翻 PB1 打标记 */
   /* USER CODE END TIM1_CC_IRQn 0 */
   HAL_TIM_IRQHandler(&htim1);
   /* USER CODE BEGIN TIM1_CC_IRQn 1 */
@@ -265,7 +265,7 @@ void TIM1_CC_IRQHandler(void)
 void USART3_IRQHandler(void)
 {
   /* USER CODE BEGIN USART3_IRQn 0 */
-
+  /* USART3 中断：空闲事件 → bsp_uart.c 的 RxEventCallback 切行 */
   /* USER CODE END USART3_IRQn 0 */
   HAL_UART_IRQHandler(&huart3);
   /* USER CODE BEGIN USART3_IRQn 1 */

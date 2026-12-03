@@ -1,7 +1,6 @@
 #include "bsp_hall.h"
 #include "main.h"
 #include "bsp_time.h"
-#include "bsp_bldc.h"
 
 /* raw → 扇区号：全项目唯一圈编号，六步与 FOC 共用。
  * 正转 raw 顺序 4→5→1→3→2→6，扇区号循环单调；
@@ -14,7 +13,7 @@ static volatile uint8_t s_sector = 0;   /* 最近扇区号 */
 
 /* ---- 角度插值状态（µs 时基 TIM2=1MHz，无符号减法天然回绕安全） ---- */
 static volatile uint32_t s_edge_us;            /* 最近合法边沿时刻 */
-static volatile uint32_t s_width_us = 10000U;  /* 上扇区历时≈速度；初值 10ms≈250rpm 预设 */
+static volatile uint32_t s_width_us = 10000U;  /* 上一个扇区走了多久（µs），越短转速越高；初值 10 ms ≈ 250 rpm */
 static volatile int8_t   s_dir      = 1;       /* +1 正转 / -1 反转，预设正转 */
 
 /* raw → 扇区中心电角度（度）；实测标定 raw4=0°（霍尔零位，对齐 A 轴）。
@@ -30,7 +29,7 @@ static const float RAW_CENTER_DEG[8] = {
     0.0f     /* 非法 */
 };
 
-static volatile uint32_t s_edges, s_err_bad, s_err_jump;
+static volatile uint32_t s_edges, s_err_bad, s_err_jump;   /* 真边沿 / 非法态 / 跳格 三个计数器 */
 uint32_t bsp_hall_edges(void)    { return s_edges; }
 uint32_t bsp_hall_err_bad(void)  { return s_err_bad; }
 uint32_t bsp_hall_err_jump(void) { return s_err_jump; }
@@ -45,6 +44,7 @@ static uint8_t read_raw(void)
     return v;
 }
 
+/* 上电调用一次：读初始霍尔、给插值时间基准赋当前时刻、速度和方向给个预设值 */
 void bsp_hall_init(void)
 {
     s_raw    = read_raw();         /* 上电先读初始状态 */
@@ -56,7 +56,6 @@ void bsp_hall_init(void)
 
 /* 对外暴露当前状态 */
 uint8_t bsp_hall_raw(void)    { return s_raw; }
-uint8_t bsp_hall_sector(void) { return s_sector; }
 
 /* 霍尔边沿中断（24 次/机械圈）；所有 EXTI 共用回调，先过滤引脚 */
 void HAL_GPIO_EXTI_Callback(uint16_t GPIO_Pin)
@@ -106,7 +105,6 @@ void HAL_GPIO_EXTI_Callback(uint16_t GPIO_Pin)
     s_raw     = now;
     s_sector  = sq_n;
 		
-		bsp_bldc_on_hall(now);   /* 通知六步换相，非法边沿已过滤 */
 }
 		
 /* 连续电角度（度），20kHz 电流环调用：
@@ -118,7 +116,8 @@ float bsp_hall_theta_deg(void)
     float frac, base;
     if (w < 200U) w = 200U;        /* 下限兜底：防除零/噪声超短宽度 */
     frac = (float)dt / (float)w;
-    if (frac > 1.0f) frac = 1.0f;  /* 只推到扇区终点，停转后不再外推 */
+    if (frac > 1.0f) frac = 1.0f;                          /* 只推到扇区终点 */
+    if (dt > 20U * w || dt > 500000U) frac = 0.5f;         /* 停转（20 个扇区宽或 0.5 s 没边沿）→ 改用扇区中心，静止力矩不再偏 30° */
     base = RAW_CENTER_DEG[s_raw & 7U];  /* 扇区中心角 */
     /* 中心式插值：frac 0→中心-30°，0.5→中心，1→中心+30°，边沿两侧连续 */
     if (s_dir >= 0)

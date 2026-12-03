@@ -44,11 +44,11 @@ void MX_TIM1_Init(void)
 
   /* USER CODE END TIM1_Init 1 */
   htim1.Instance = TIM1;
-  htim1.Init.Prescaler = 0;
-  htim1.Init.CounterMode = TIM_COUNTERMODE_CENTERALIGNED1;
-  htim1.Init.Period = 4200;
+  htim1.Init.Prescaler = 0;                                   /* TIM1 时钟 168 MHz 不分频，1 count = 5.95 ns */
+  htim1.Init.CounterMode = TIM_COUNTERMODE_CENTERALIGNED1;   /* 中心对齐：0→ARR→0，周期 = 2×ARR/168 MHz；模式 1 让比较中断每周期只进一次 */
+  htim1.Init.Period = 4200;                                   /* ARR 4200 → 50 µs → 20 kHz PWM */
   htim1.Init.ClockDivision = TIM_CLOCKDIVISION_DIV1;
-  htim1.Init.RepetitionCounter = 0;
+  htim1.Init.RepetitionCounter = 0;                           /* 每个周期都产生更新事件 */
   htim1.Init.AutoReloadPreload = TIM_AUTORELOAD_PRELOAD_ENABLE;
   if (HAL_TIM_Base_Init(&htim1) != HAL_OK)
   {
@@ -69,8 +69,8 @@ void MX_TIM1_Init(void)
   {
     Error_Handler();
   }
-  sConfigOC.OCMode = TIM_OCMODE_PWM1;
-  sConfigOC.Pulse = 2100;
+  sConfigOC.OCMode = TIM_OCMODE_PWM1;        /* PWM1：CNT < CCR 时输出有效 → CCR 越大占空比越高 */
+  sConfigOC.Pulse = 2100;                    /* CH1~3 初始 50%（零矢量），之后由 bsp_pwm_set_duty 改写 */
   sConfigOC.OCPolarity = TIM_OCPOLARITY_HIGH;
   sConfigOC.OCNPolarity = TIM_OCNPOLARITY_HIGH;
   sConfigOC.OCFastMode = TIM_OCFAST_DISABLE;
@@ -88,7 +88,8 @@ void MX_TIM1_Init(void)
   {
     Error_Handler();
   }
-  sConfigOC.Pulse = 4199;
+  sConfigOC.Pulse = 4199;                    /* CH4 = ARR−1：峰值前后各匹配一次，OC4REF 产生一个上升沿给 ADC 触发。
+                                                填 4200（=ARR）则无上升沿、ADC 一次都不转（PROJECT_STATE §6.1） */
   if (HAL_TIM_PWM_ConfigChannel(&htim1, &sConfigOC, TIM_CHANNEL_4) != HAL_OK)
   {
     Error_Handler();
@@ -96,10 +97,10 @@ void MX_TIM1_Init(void)
   sBreakDeadTimeConfig.OffStateRunMode = TIM_OSSR_ENABLE;
   sBreakDeadTimeConfig.OffStateIDLEMode = TIM_OSSI_ENABLE;
   sBreakDeadTimeConfig.LockLevel = TIM_LOCKLEVEL_OFF;
-  sBreakDeadTimeConfig.DeadTime = 148;
-  sBreakDeadTimeConfig.BreakState = TIM_BREAK_ENABLE;
-  sBreakDeadTimeConfig.BreakPolarity = TIM_BREAKPOLARITY_LOW;
-  sBreakDeadTimeConfig.AutomaticOutput = TIM_AUTOMATICOUTPUT_DISABLE;
+  sBreakDeadTimeConfig.DeadTime = 148;       /* DTG=148 → 死区 (64+20)×5.95 ns = 0.5 µs（不是 1 µs；168 MHz 下 1 µs 取不到，相邻只能选 0.75 / 1.52 µs） */
+  sBreakDeadTimeConfig.BreakState = TIM_BREAK_ENABLE;            /* BKIN 使能：nFAULT(PA6) 拉低 → 硬件立刻封锁六路 */
+  sBreakDeadTimeConfig.BreakPolarity = TIM_BREAKPOLARITY_LOW;    /* 低有效 */
+  sBreakDeadTimeConfig.AutomaticOutput = TIM_AUTOMATICOUTPUT_DISABLE;   /* 故障消失后不自动恢复 MOE，要软件重新 bsp_pwm_start() */
   if (HAL_TIMEx_ConfigBreakDeadTime(&htim1, &sBreakDeadTimeConfig) != HAL_OK)
   {
     Error_Handler();
@@ -125,9 +126,9 @@ void MX_TIM2_Init(void)
 
   /* USER CODE END TIM2_Init 1 */
   htim2.Instance = TIM2;
-  htim2.Init.Prescaler = 83;
+  htim2.Init.Prescaler = 83;                  /* TIM2 时钟 84 MHz ÷ 84 = 1 MHz → 1 count = 1 µs */
   htim2.Init.CounterMode = TIM_COUNTERMODE_UP;
-  htim2.Init.Period = 0xFFFFFFFF;
+  htim2.Init.Period = 0xFFFFFFFF;             /* 32 位自由计数，71.6 分钟回绕一次；只做差值，回绕无害 */
   htim2.Init.ClockDivision = TIM_CLOCKDIVISION_DIV1;
   htim2.Init.AutoReloadPreload = TIM_AUTORELOAD_PRELOAD_DISABLE;
   if (HAL_TIM_Base_Init(&htim2) != HAL_OK)
@@ -175,7 +176,7 @@ void HAL_TIM_Base_MspInit(TIM_HandleTypeDef* tim_baseHandle)
     HAL_GPIO_Init(GPIOA, &GPIO_InitStruct);
 
     /* TIM1 interrupt Init */
-    HAL_NVIC_SetPriority(TIM1_CC_IRQn, 2, 0);
+    HAL_NVIC_SetPriority(TIM1_CC_IRQn, 2, 0);   /* 优先级 2：只是翻 PB1 打标记，低于 ADC(0) 和霍尔(1) */
     HAL_NVIC_EnableIRQ(TIM1_CC_IRQn);
   /* USER CODE BEGIN TIM1_MspInit 1 */
 

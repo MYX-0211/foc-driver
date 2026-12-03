@@ -19,11 +19,6 @@
 
 #define FOC_SQRT3       1.7320508f
 #define FOC_INV_SQRT3   0.5773503f
-#define FOC_PI          3.14159265f
-#define FOC_2PI         6.28318531f
-
-#define FOC_DEG2RAD(d)  ((d) * 0.017453293f)
-#define FOC_RAD2DEG(r)  ((r) * 57.2957795f)
 
 /* --------------------------------------------------------------------------
  * Clarke：三相静止 abc → 两相静止 αβ（等幅值）
@@ -37,17 +32,6 @@ static inline void foc_clarke(float ia, float ib, float *alpha, float *beta)
 {
     *alpha = ia;
     *beta  = (ia + 2.0f * ib) * FOC_INV_SQRT3;
-}
-
-/* --------------------------------------------------------------------------
- * 反 Clarke：αβ → abc（主要用于自测和算 ic）
- * -------------------------------------------------------------------------- */
-static inline void foc_inv_clarke(float alpha, float beta,
-                                  float *ia, float *ib, float *ic)
-{
-    *ia = alpha;
-    *ib = -0.5f * alpha + 0.5f * FOC_SQRT3 * beta;
-    *ic = -0.5f * alpha - 0.5f * FOC_SQRT3 * beta;
 }
 
 /* --------------------------------------------------------------------------
@@ -122,18 +106,3 @@ static inline void foc_svpwm(float alpha, float beta, float vdc,
 }
 
 #endif /* __FOC_MATH_H */
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-

@@ -44,10 +44,10 @@ void MX_ADC1_Init(void)
   /** Configure the global features of the ADC (Clock, Resolution, Data Alignment and number of conversion)
   */
   hadc1.Instance = ADC1;
-  hadc1.Init.ClockPrescaler = ADC_CLOCK_SYNC_PCLK_DIV4;
-  hadc1.Init.Resolution = ADC_RESOLUTION_12B;
-  hadc1.Init.ScanConvMode = ENABLE;
-  hadc1.Init.ContinuousConvMode = DISABLE;
+  hadc1.Init.ClockPrescaler = ADC_CLOCK_SYNC_PCLK_DIV4;   /* PCLK2 84 MHz ÷ 4 = 21 MHz ADCCLK（上限 36 MHz） */
+  hadc1.Init.Resolution = ADC_RESOLUTION_12B;              /* 12 位，0~4095 */
+  hadc1.Init.ScanConvMode = ENABLE;                        /* 注入组按 rank 顺序扫 3 个通道 */
+  hadc1.Init.ContinuousConvMode = DISABLE;                 /* 不连续转，每次靠 CC4 触发 */
   hadc1.Init.DiscontinuousConvMode = DISABLE;
   hadc1.Init.ExternalTrigConvEdge = ADC_EXTERNALTRIGCONVEDGE_NONE;
   hadc1.Init.ExternalTrigConv = ADC_SOFTWARE_START;
@@ -62,6 +62,7 @@ void MX_ADC1_Init(void)
 
   /** Configure for the selected ADC regular channel its corresponding rank in the sequencer and its sample time.
   */
+  /* 规则组：CubeMX 生成的，实际没用（从未启动）；采样全走下面的注入组 */
   sConfig.Channel = ADC_CHANNEL_0;
   sConfig.Rank = 1;
   sConfig.SamplingTime = ADC_SAMPLETIME_3CYCLES;
@@ -72,13 +73,14 @@ void MX_ADC1_Init(void)
 
   /** Configures for the selected ADC injected channel its corresponding rank in the sequencer and its sample time
   */
+  /* 注入组（真正用的）：rank1 = IN0 (IA)，rank2 = IN1 (IB)，rank3 = IN3 (VBUS) */
   sConfigInjected.InjectedChannel = ADC_CHANNEL_0;
   sConfigInjected.InjectedRank = 1;
   sConfigInjected.InjectedNbrOfConversion = 3;
-  sConfigInjected.InjectedSamplingTime = ADC_SAMPLETIME_28CYCLES;   /* 原 15CYCLES */
+  sConfigInjected.InjectedSamplingTime = ADC_SAMPLETIME_28CYCLES;   /* 原 15CYCLES。28 周期 = 1.33 µs 采样窗，单通道 1.9 µs、三通道 5.7 µs；15 周期时 CSA 输出 RC 没建立完，噪声峰峰 1 A */
   sConfigInjected.ExternalTrigInjecConvEdge = ADC_EXTERNALTRIGINJECCONVEDGE_RISING;
-  sConfigInjected.ExternalTrigInjecConv = ADC_EXTERNALTRIGINJECCONV_T1_CC4;
-  sConfigInjected.AutoInjectedConv = DISABLE;
+  sConfigInjected.ExternalTrigInjecConv = ADC_EXTERNALTRIGINJECCONV_T1_CC4;   /* 由 TIM1_CC4 上升沿触发，落在下桥全开的零矢量中心 */
+  sConfigInjected.AutoInjectedConv = DISABLE;                         /* 不自动跟随规则组，只认 CC4 */
   sConfigInjected.InjectedDiscontinuousConvMode = DISABLE;
   sConfigInjected.InjectedOffset = 0;
   if (HAL_ADCEx_InjectedConfigChannel(&hadc1, &sConfigInjected) != HAL_OK)
@@ -89,7 +91,7 @@ void MX_ADC1_Init(void)
   /** Configures for the selected ADC injected channel its corresponding rank in the sequencer and its sample time
   */
   sConfigInjected.InjectedChannel = ADC_CHANNEL_1;
-  sConfigInjected.InjectedRank = 2;
+  sConfigInjected.InjectedRank = 2;                     /* rank2 = IB (PA1) */
   if (HAL_ADCEx_InjectedConfigChannel(&hadc1, &sConfigInjected) != HAL_OK)
   {
     Error_Handler();
@@ -98,7 +100,7 @@ void MX_ADC1_Init(void)
   /** Configures for the selected ADC injected channel its corresponding rank in the sequencer and its sample time
   */
   sConfigInjected.InjectedChannel = ADC_CHANNEL_3;
-  sConfigInjected.InjectedRank = 3;
+  sConfigInjected.InjectedRank = 3;                     /* rank3 = VBUS (PA3) */
   if (HAL_ADCEx_InjectedConfigChannel(&hadc1, &sConfigInjected) != HAL_OK)
   {
     Error_Handler();
@@ -133,7 +135,7 @@ void HAL_ADC_MspInit(ADC_HandleTypeDef* adcHandle)
     HAL_GPIO_Init(GPIOA, &GPIO_InitStruct);
 
     /* ADC1 interrupt Init */
-    HAL_NVIC_SetPriority(ADC_IRQn, 0, 0);
+    HAL_NVIC_SetPriority(ADC_IRQn, 0, 0);   /* 抢占优先级 0：控制环最高，压过霍尔 EXTI(1)、TIM1_CC(2)、串口/DMA(3) */
     HAL_NVIC_EnableIRQ(ADC_IRQn);
   /* USER CODE BEGIN ADC1_MspInit 1 */
 
